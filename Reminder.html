@@ -1,0 +1,488 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#667eea">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="تذكير صوتي">
+    <meta name="mobile-web-app-capable" content="yes">
+    <title>تذكير صوتي - Voice Reminder</title>
+
+    <!-- Manifest للتطبيق الدائم -->
+    <link rel="manifest" href="data:application/manifest+json,{
+        \"name\": \"تذكير صوتي\",
+        \"short_name\": \"تذكير\",
+        \"description\": \"سجل تذكيراتك الصوتية مع منبهات متعددة\",
+        \"start_url\": \".\",
+        \"display\": \"standalone\",
+        \"background_color\": \"#667eea\",
+        \"theme_color\": \"#667eea\",
+        \"orientation\": \"portrait\",
+        \"icons\": [{
+            \"src\": \"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ccircle cx='50' cy='50' r='50' fill='%23667eea'/%3E%3Ctext x='50' y='67' text-anchor='middle' fill='white' font-size='50'%3E🎙️%3C/text%3E%3C/svg%3E\",
+            \"sizes\": \"any\",
+            \"type\": \"image/svg+xml\"
+        }]
+    }">
+
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            font-family: 'Cairo', 'Segoe UI', system-ui, -apple-system, BlinkMacSystemFont, Roboto, sans-serif;
+            background: linear-gradient(145deg, #5b4caf 0%, #3c2b6e 100%);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            padding: 16px;
+        }
+        .phone-mock {
+            width: 380px;
+            height: 720px;
+            background: #F5F7FE;
+            border-radius: 48px;
+            box-shadow: 0 25px 45px rgba(0,0,0,0.4);
+            overflow: hidden;
+            position: relative;
+        }
+        .screen {
+            height: 100%;
+            overflow-y: auto;
+            background: #F8FAFF;
+            scrollbar-width: thin;
+        }
+        .status-bar {
+            background: rgba(255,255,255,0.95);
+            padding: 14px 22px 8px;
+            display: flex;
+            justify-content: space-between;
+            font-size: 14px;
+            font-weight: 600;
+            color: #1e2a3e;
+        }
+        .app-bar {
+            background: white;
+            padding: 12px 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #eef2f9;
+        }
+        .app-title {
+            font-size: 24px;
+            font-weight: 800;
+            background: linear-gradient(130deg, #3b82f6, #1e3a8a);
+            -webkit-background-clip: text;
+            background-clip: text;
+            -webkit-text-fill-color: transparent;
+        }
+        .record-card {
+            background: linear-gradient(125deg, #3b82f6, #1e40af);
+            margin: 20px 18px;
+            padding: 26px 18px;
+            border-radius: 36px;
+            text-align: center;
+            color: white;
+            cursor: pointer;
+            transition: transform 0.2s;
+            box-shadow: 0 14px 24px rgba(59,130,246,0.35);
+        }
+        .record-card:active { transform: scale(0.97); }
+        .section { margin: 20px 18px; }
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: baseline;
+            margin-bottom: 14px;
+        }
+        .section-title { font-size: 19px; font-weight: 800; color: #1f2937; }
+        .section-count {
+            background: #3b82f6;
+            color: white;
+            padding: 3px 12px;
+            border-radius: 40px;
+            font-size: 12px;
+        }
+        .reminder-card {
+            background: white;
+            border-radius: 28px;
+            padding: 14px 16px;
+            margin-bottom: 14px;
+            display: flex;
+            align-items: center;
+            gap: 14px;
+            box-shadow: 0 5px 12px rgba(0,0,0,0.04);
+            cursor: pointer;
+        }
+        .mic-icon {
+            width: 56px;
+            height: 56px;
+            background: linear-gradient(145deg, #eff6ff, #e0e7ff);
+            border-radius: 24px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 28px;
+            position: relative;
+        }
+        .alarm-badge {
+            position: absolute;
+            bottom: -4px;
+            right: -6px;
+            background: #f97316;
+            color: white;
+            font-size: 10px;
+            border-radius: 30px;
+            padding: 2px 7px;
+        }
+        .reminder-info { flex: 1; }
+        .reminder-title { font-size: 16px; font-weight: 700; color: #0f172a; margin-bottom: 6px; }
+        .reminder-details { display: flex; gap: 12px; font-size: 11px; color: #6b7280; flex-wrap: wrap; }
+        .alarm-time {
+            background: #f1f5f9;
+            padding: 3px 10px;
+            border-radius: 40px;
+            font-size: 10px;
+        }
+        .reminder-actions { display: flex; gap: 10px; }
+        .action-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 30px;
+            background: #f8fafc;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            cursor: pointer;
+            font-size: 18px;
+        }
+        .play-btn { color: #2563eb; }
+        .alarm-btn { color: #ea580c; }
+        .bottom-nav {
+            background: rgba(255,255,255,0.96);
+            display: flex;
+            justify-content: space-around;
+            padding: 10px 20px 24px;
+            border-top: 1px solid #eef2f9;
+        }
+        .nav-item {
+            text-align: center;
+            cursor: pointer;
+            color: #94a3b8;
+            padding: 6px 12px;
+            border-radius: 40px;
+        }
+        .nav-item.active { color: #2563eb; background: #eef2ff; }
+        .nav-icon { font-size: 24px; }
+        .nav-label { font-size: 11px; margin-top: 4px; }
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: rgba(0,0,0,0.65);
+            justify-content: center;
+            align-items: center;
+            z-index: 1100;
+        }
+        .modal-content {
+            background: white;
+            border-radius: 44px;
+            width: 340px;
+            max-height: 85vh;
+            overflow-y: auto;
+            padding: 26px 22px;
+        }
+        .alarm-list-item {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 12px 14px;
+            background: #f8fafc;
+            border-radius: 24px;
+            margin-bottom: 10px;
+        }
+        .delete-alarm { color: #ef4444; cursor: pointer; padding: 5px 12px; }
+        .add-alarm-btn {
+            background: #3b82f6;
+            color: white;
+            border: none;
+            padding: 12px;
+            border-radius: 60px;
+            width: 100%;
+            margin-top: 14px;
+            cursor: pointer;
+        }
+        .alarm-screen {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background: linear-gradient(135deg, #1e293b, #0f172a);
+            justify-content: center;
+            align-items: center;
+            z-index: 1200;
+        }
+        .alarm-card {
+            background: white;
+            border-radius: 60px;
+            padding: 40px 28px;
+            text-align: center;
+            width: 310px;
+        }
+        .btn {
+            padding: 12px 26px;
+            border: none;
+            border-radius: 60px;
+            font-size: 15px;
+            cursor: pointer;
+            margin: 6px;
+            font-weight: 600;
+        }
+        .btn-primary { background: #2563eb; color: white; }
+        .btn-secondary { background: #e2e8f0; color: #334155; }
+        .toast {
+            position: fixed;
+            bottom: 100px;
+            left: 50%;
+            transform: translateX(-50%);
+            background: #1f2937;
+            color: white;
+            padding: 10px 22px;
+            border-radius: 60px;
+            z-index: 2000;
+            animation: fadeOut 2.2s forwards;
+        }
+        @keyframes fadeOut {
+            0% { opacity: 1; }
+            70% { opacity: 1; }
+            100% { opacity: 0; visibility: hidden; }
+        }
+        .progress-bar {
+            width: 100%;
+            height: 5px;
+            background: #e2e8f0;
+            border-radius: 10px;
+            overflow: hidden;
+            margin-top: 18px;
+        }
+        .progress-fill {
+            width: 0%;
+            height: 100%;
+            background: #f97316;
+            transition: width 0.05s linear;
+        }
+        .empty-state { text-align: center; padding: 60px 20px; color: #94a3b8; }
+        .wave-animation {
+            height: 60px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            gap: 6px;
+            margin: 15px 0;
+        }
+        .wave-bar {
+            width: 6px;
+            height: 20px;
+            background: #3b82f6;
+            border-radius: 6px;
+            animation: wave 0.5s ease infinite alternate;
+        }
+        @keyframes wave {
+            0% { height: 18px; }
+            100% { height: 50px; }
+        }
+        .record-time {
+            font-size: 38px;
+            font-family: monospace;
+            text-align: center;
+            color: #2563eb;
+            font-weight: 700;
+        }
+        .settings-container { padding: 20px; }
+        .settings-group {
+            background: white;
+            border-radius: 32px;
+            margin-bottom: 24px;
+            overflow: hidden;
+        }
+        .settings-item {
+            padding: 16px 22px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            border-bottom: 1px solid #f0f4f9;
+            cursor: pointer;
+        }
+        .settings-icon {
+            width: 44px;
+            height: 44px;
+            background: #eef2ff;
+            border-radius: 28px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 22px;
+        }
+        .settings-info h4 { font-size: 15px; color: #1e293b; }
+        .settings-info p { font-size: 11px; color: #64748b; }
+        .settings-value { color: #2563eb; font-size: 14px; }
+        .switch {
+            position: relative;
+            display: inline-block;
+            width: 50px;
+            height: 28px;
+        }
+        .switch input { opacity: 0; width: 0; height: 0; }
+        .slider {
+            position: absolute;
+            cursor: pointer;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: #cbd5e1;
+            transition: 0.25s;
+            border-radius: 34px;
+        }
+        .slider:before {
+            position: absolute;
+            content: "";
+            height: 22px;
+            width: 22px;
+            left: 3px;
+            bottom: 3px;
+            background-color: white;
+            transition: 0.25s;
+            border-radius: 50%;
+        }
+        input:checked + .slider { background-color: #3b82f6; }
+        input:checked + .slider:before { transform: translateX(22px); }
+        .back-btn { font-size: 26px; cursor: pointer; color: #2563eb; }
+        .install-banner {
+            background: #3b82f6;
+            color: white;
+            padding: 12px 20px;
+            text-align: center;
+            cursor: pointer;
+            font-weight: bold;
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="phone-mock">
+        <div id="installBanner" class="install-banner" onclick="installApp()">
+            📱 اضغط هنا لتثبيت التطبيق بشكل دائم على هاتفك
+        </div>
+        <div class="screen">
+            <div id="homeContent">
+                <div class="status-bar"><span id="currentTime">--:--</span><span>📱</span></div>
+                <div class="app-bar"><span class="app-title">🎙️ تذكير صوتي</span><span style="font-size: 24px; cursor: pointer;" onclick="openSettings()">⚙️</span></div>
+                <div class="record-card" onclick="openRecordModal()"><div style="font-size: 52px;">🎤</div><div style="font-size: 18px; font-weight: bold;">تسجيل تذكير جديد</div><div style="font-size: 12px;">مع تنبيهات متعددة ⏰</div></div>
+                <div id="remindersContainer"></div>
+                <div class="bottom-nav">
+                    <div class="nav-item active" onclick="switchTab(0)"><div class="nav-icon">🏠</div><div class="nav-label">الرئيسية</div></div>
+                    <div class="nav-item" onclick="switchTab(1)"><div class="nav-icon">📋</div><div class="nav-label">التذكيرات</div></div>
+                    <div class="nav-item" onclick="switchTab(2)"><div class="nav-icon">🎵</div><div class="nav-label">التسجيلات</div></div>
+                    <div class="nav-item" onclick="switchTab(3)"><div class="nav-icon">👤</div><div class="nav-label">ملفي</div></div>
+                </div>
+            </div>
+            <div id="settingsContent" style="display: none;">
+                <div class="status-bar"><span id="settingsTime">--:--</span><span>⚙️</span></div>
+                <div class="app-bar"><span class="back-btn" onclick="closeSettings()">→</span><span class="app-title">الإعدادات</span><span style="width: 28px;"></span></div>
+                <div class="settings-container">
+                    <div class="settings-group">
+                        <div class="settings-item" onclick="installApp()">
+                            <div class="settings-icon">📲</div>
+                            <div class="settings-info"><h4>تثبيت التطبيق</h4><p>أضف التطبيق إلى شاشة هاتفك الرئيسية</p></div>
+                            <div class="settings-value">تثبيت ←</div>
+                        </div>
+                    </div>
+                    <div class="settings-group">
+                        <div class="settings-item"><div class="settings-icon">🔔</div><div class="settings-info"><h4>تفعيل الإشعارات</h4></div><label class="switch"><input type="checkbox" id="notificationsToggle" onchange="toggleNotifications()"><span class="slider"></span></label></div>
+                        <div class="settings-item" onclick="openSnoozePicker()"><div class="settings-icon">⏰</div><div class="settings-info"><h4>مدة التأجيل</h4></div><div class="settings-value" id="snoozeValue">5 دقائق</div></div>
+                    </div>
+                    <div class="settings-group">
+                        <div class="settings-item" onclick="exportData()"><div class="settings-icon">📤</div><div class="settings-info"><h4>تصدير النسخ الاحتياطي</h4></div></div>
+                        <div class="settings-item" onclick="clearAllData()"><div class="settings-icon">🗑️</div><div class="settings-info"><h4 style="color:#dc2626;">حذف جميع البيانات</h4></div></div>
+                    </div>
+                    <div class="version-info">تذكير صوتي | الإصدار الدائم 2.0</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- باقي المودالات (نفس الكود السابق) -->
+    <div id="recordModal" class="modal"><div class="modal-content"><h3>🎤 تذكير جديد</h3><div class="wave-animation"><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div><div class="wave-bar"></div></div><div class="record-time" id="recordTime">0:00</div><div style="display: flex; gap: 10px; justify-content: center;"><button class="btn btn-primary" onclick="startRecording()" id="startBtn">🎙️ تسجيل</button><button class="btn btn-secondary" onclick="stopRecording()" id="stopBtn" style="display: none;">⏹️ إيقاف</button></div><div id="previewSection" style="display: none;"><div style="background:#eef2ff; padding: 12px; border-radius: 28px; margin: 10px 0;"><div>✅ تم التسجيل</div><button class="btn btn-secondary" onclick="playRecording()">▶️ استماع</button></div></div><div><h4>⏰ التنبيهات</h4><div id="alarmsList"></div><button class="add-alarm-btn" onclick="addAlarmTime()">+ إضافة تنبيه</button></div><input type="text" id="reminderTitle" placeholder="عنوان التذكير" style="width:100%; padding:12px; border-radius:40px; margin:10px 0;"><button class="btn btn-primary" onclick="saveReminderWithAlarms()" style="width:100%;">💾 حفظ</button><button class="btn btn-secondary" onclick="closeRecordModal()" style="width:100%; margin-top:8px;">إلغاء</button></div></div>
+    <div id="manageAlarmsModal" class="modal"><div class="modal-content"><h3 id="manageAlarmsTitle">⏰ إدارة التنبيهات</h3><div id="manageAlarmsList"></div><button class="add-alarm-btn" onclick="addAlarmToCurrent()">+ إضافة</button><button class="btn btn-secondary" onclick="closeManageAlarms()">إغلاق</button></div></div>
+    <div id="alarmScreen" class="alarm-screen"><div class="alarm-card"><div style="font-size: 58px;">⏰</div><h2>حان الوقت!</h2><p id="alarmMessage"></p><div class="progress-bar"><div class="progress-fill" id="progressBar"></div></div><div><button class="btn btn-secondary" onclick="snoozeAlarm()">تأجيل</button><button class="btn btn-primary" onclick="closeAlarm()">إتمام</button></div></div></div>
+
+    <script>
+        let mediaRecorder, audioChunks = [], recordedBlob, recordTimer, seconds = 0, recordedAudioUrl, currentPlayingAudio = null, currentAlarmTimes = [], currentReminderIndex = null;
+        let reminders = JSON.parse(localStorage.getItem('voice_reminders') || '[]');
+        let settings = JSON.parse(localStorage.getItem('app_settings') || '{"notifications":true,"snoozeMinutes":5}');
+
+        // وظيفة تثبيت التطبيق
+        let deferredPrompt;
+        window.addEventListener('beforeinstallprompt', (e) => {
+            e.preventDefault();
+            deferredPrompt = e;
+            document.getElementById('installBanner').style.display = 'block';
+        });
+
+        function installApp() {
+            if (deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then(() => { deferredPrompt = null; });
+            } else {
+                showToast('📱 اضغط على "إضافة إلى الشاشة الرئيسية" من قائمة المتصفح');
+            }
+            document.getElementById('installBanner').style.display = 'none';
+        }
+
+        // باقي الدوال (نفس الكود السابق مع تحسينات)
+        function renderAlarmsList() { let c=document.getElementById('alarmsList'); if(!c) return; if(currentAlarmTimes.length===0){ c.innerHTML='<div style="color:#94a3b8;text-align:center;">➕ أضف تنبيهاً</div>'; return; } c.innerHTML=currentAlarmTimes.map((a,idx)=>`<div class="alarm-list-item"><span>⏰ ${a.time}</span><span class="delete-alarm" onclick="removeAlarmTime(${idx})">🗑️</span></div>`).join(''); }
+        function addAlarmTime(){ let t=prompt('وقت التنبيه (مثال: 14:30):'); if(t && /^([0-1]?[0-9]|2[0-3]):[0-5][0-9]$/.test(t)){ currentAlarmTimes.push({time:t,repeat:'مرة واحدة'}); renderAlarmsList(); showToast(`✅ تم إضافة ${t}`); } else showToast('❌ صيغة غير صحيحة'); }
+        function removeAlarmTime(i){ currentAlarmTimes.splice(i,1); renderAlarmsList(); }
+        function openRecordModal(){ currentAlarmTimes=[]; renderAlarmsList(); document.getElementById('reminderTitle').value=''; document.getElementById('recordModal').style.display='flex'; resetRecording(); }
+        function closeRecordModal(){ document.getElementById('recordModal').style.display='none'; if(mediaRecorder?.state==='recording') mediaRecorder.stop(); if(recordTimer) clearInterval(recordTimer); }
+        function resetRecording(){ seconds=0; document.getElementById('recordTime').innerText='0:00'; document.getElementById('startBtn').style.display='inline-block'; document.getElementById('stopBtn').style.display='none'; document.getElementById('previewSection').style.display='none'; }
+        async function startRecording(){ try{ const stream=await navigator.mediaDevices.getUserMedia({audio:true}); mediaRecorder=new MediaRecorder(stream); audioChunks=[]; mediaRecorder.ondataavailable=e=>audioChunks.push(e.data); mediaRecorder.onstop=()=>{ recordedBlob=new Blob(audioChunks,{type:'audio/webm'}); recordedAudioUrl=URL.createObjectURL(recordedBlob); document.getElementById('previewSection').style.display='block'; showToast('✅ تم التسجيل'); stream.getTracks().forEach(t=>t.stop()); }; mediaRecorder.start(); seconds=0; recordTimer=setInterval(()=>{ seconds++; document.getElementById('recordTime').innerText=formatTime(seconds); },1000); document.getElementById('startBtn').style.display='none'; document.getElementById('stopBtn').style.display='inline-block'; }catch(e){ showToast('❌ السماح باستخدام الميكروفون'); } }
+        function stopRecording(){ if(mediaRecorder?.state==='recording'){ mediaRecorder.stop(); clearInterval(recordTimer); } }
+        function playRecording(){ if(recordedAudioUrl){ if(currentPlayingAudio) currentPlayingAudio.pause(); const a=new Audio(recordedAudioUrl); currentPlayingAudio=a; a.play(); } }
+        function saveReminderWithAlarms(){ let title=document.getElementById('reminderTitle').value.trim(); if(!title){ showToast('❌ أدخل عنوان'); return; } if(!recordedBlob){ showToast('❌ سجل صوتياً أولاً'); return; } if(currentAlarmTimes.length===0){ showToast('❌ أضف تنبيهاً'); return; } const reader=new FileReader(); reader.onloadend=()=>{ reminders.unshift({id:Date.now(),title:title,audioData:reader.result,duration:formatTime(seconds),alarms:[...currentAlarmTimes],createdAt:Date.now()}); localStorage.setItem('voice_reminders',JSON.stringify(reminders)); loadReminders(); closeRecordModal(); showToast(`✅ تم حفظ ${title}`); }; reader.readAsDataURL(recordedBlob); }
+        function loadReminders(){ let c=document.getElementById('remindersContainer'); if(!c) return; if(reminders.length===0){ c.innerHTML='<div class="empty-state">📭 لا توجد تذكيرات<br>اضغط على الزر لتسجيل جديد</div>'; return; } let html='<div class="section"><div class="section-header"><span class="section-title">📋 جميع التذكيرات</span><span class="section-count">'+reminders.length+'</span></div>'; reminders.forEach((r,i)=>{ html+=`<div class="reminder-card" onclick="viewReminderDetails(${i})"><div class="mic-icon">🎙️${r.alarms?.length>0?`<span class="alarm-badge">${r.alarms.length}</span>`:''}</div><div class="reminder-info"><div class="reminder-title">${escapeHtml(r.title)}</div><div class="reminder-details"><span>🕐 ${new Date(r.createdAt).toLocaleTimeString()}</span><span>🎵 ${r.duration}</span></div></div><div class="reminder-actions"><div class="action-btn play-btn" onclick="event.stopPropagation(); playReminder(${i})">▶️</div><div class="action-btn" onclick="event.stopPropagation(); deleteReminder(${i})">🗑️</div></div></div>`; }); html+='</div>'; c.innerHTML=html; }
+        function playReminder(i){ let r=reminders[i]; if(r.audioData){ if(currentPlayingAudio) currentPlayingAudio.pause(); const a=new Audio(r.audioData); currentPlayingAudio=a; a.play(); showToast(`🔊 تشغيل: ${r.title}`); } }
+        function deleteReminder(i){ if(confirm(`حذف "${reminders[i].title}"؟`)){ reminders.splice(i,1); localStorage.setItem('voice_reminders',JSON.stringify(reminders)); loadReminders(); showToast('🗑️ تم الحذف'); } }
+        function viewReminderDetails(i){ let r=reminders[i]; alert(`📌 ${r.title}\n⏱️ ${r.duration}\n🔔 ${r.alarms?.length||0} تنبيه\n📅 ${new Date(r.createdAt).toLocaleString()}`); }
+        function openSettings(){ document.getElementById('homeContent').style.display='none'; document.getElementById('settingsContent').style.display='block'; loadSettings(); }
+        function closeSettings(){ document.getElementById('homeContent').style.display='block'; document.getElementById('settingsContent').style.display='none'; }
+        function loadSettings(){ document.getElementById('notificationsToggle').checked=settings.notifications; document.getElementById('snoozeValue').innerText=settings.snoozeMinutes+' دقائق'; }
+        function toggleNotifications(){ settings.notifications=document.getElementById('notificationsToggle').checked; localStorage.setItem('app_settings',JSON.stringify(settings)); showToast(settings.notifications?'🔔 الإشعارات مفعلة':'🔕 الإشعارات معطلة'); }
+        function openSnoozePicker(){ let val=prompt('مدة التأجيل (1-30 دقائق):',settings.snoozeMinutes); if(val && !isNaN(val)){ settings.snoozeMinutes=Math.min(30,Math.max(1,parseInt(val))); localStorage.setItem('app_settings',JSON.stringify(settings)); loadSettings(); showToast(`⏰ التأجيل ${settings.snoozeMinutes} دقائق`); } }
+        function exportData(){ let data={reminders,settings,exportDate:new Date().toISOString()}; let blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'}); let a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=`voice_reminder_backup_${Date.now()}.json`; a.click(); showToast('📤 تم تصدير البيانات'); }
+        function clearAllData(){ if(confirm('⚠️ حذف جميع التذكيرات نهائياً؟')){ reminders=[]; localStorage.setItem('voice_reminders',JSON.stringify(reminders)); loadReminders(); showToast('🗑️ تم مسح الكل'); } }
+        function addAlarmToCurrent(){ addAlarmTime(); renderManageAlarmsList(); }
+        function renderManageAlarmsList(){ let c=document.getElementById('manageAlarmsList'); if(c) c.innerHTML=currentAlarmTimes.map((a,idx)=>`<div class="alarm-list-item"><span>⏰ ${a.time}</span><span class="delete-alarm" onclick="removeManageAlarm(${idx})">🗑️</span></div>`).join(''); }
+        function removeManageAlarm(i){ currentAlarmTimes.splice(i,1); renderManageAlarmsList(); }
+        function closeManageAlarms(){ if(currentReminderIndex!==null){ reminders[currentReminderIndex].alarms=[...currentAlarmTimes]; localStorage.setItem('voice_reminders',JSON.stringify(reminders)); loadReminders(); } document.getElementById('manageAlarmsModal').style.display='none'; }
+        function manageAlarms(i){ currentReminderIndex=i; currentAlarmTimes=reminders[i].alarms?[...reminders[i].alarms]:[]; renderManageAlarmsList(); document.getElementById('manageAlarmsModal').style.display='flex'; }
+        function showAlarmScreen(title,time){ document.getElementById('alarmMessage').innerHTML=`${title}<br>⏰ ${time}`; document.getElementById('alarmScreen').style.display='flex'; let prog=0; const iv=setInterval(()=>{ prog+=2; document.getElementById('progressBar').style.width=prog+'%'; if(prog>=100) clearInterval(iv); },100); window.alarmInterval=iv; }
+        function closeAlarm(){ clearInterval(window.alarmInterval); document.getElementById('alarmScreen').style.display='none'; showToast('✅ تم إتمام التذكير'); }
+        function snoozeAlarm(){ clearInterval(window.alarmInterval); document.getElementById('alarmScreen').style.display='none'; showToast(`⏰ تم التأجيل ${settings.snoozeMinutes} دقائق`); }
+        function switchTab(i){ document.querySelectorAll('.nav-item').forEach((it,idx)=>{ if(idx===i) it.classList.add('active'); else it.classList.remove('active'); }); if(i===3) openSettings(); else if(i===1) showToast(`📋 ${reminders.length} تذكير`); }
+        function formatTime(s){ let m=Math.floor(s/60), sec=s%60; return `${m}:${sec.toString().padStart(2,'0')}`; }
+        function escapeHtml(str){ let div=document.createElement('div'); div.textContent=str; return div.innerHTML; }
+        function showToast(msg){ let t=document.createElement('div'); t.className='toast'; t.innerText=msg; document.body.appendChild(t); setTimeout(()=>t.remove(),2000); }
+        function updateClock(){ let now=new Date(); document.getElementById('currentTime').innerText=now.toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'}); document.getElementById('settingsTime').innerText=now.toLocaleTimeString('ar',{hour:'2-digit',minute:'2-digit'}); }
+        updateClock(); setInterval(updateClock,1000); loadReminders(); loadSettings();
+    </script>
+</body>
+</html>
